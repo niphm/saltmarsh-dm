@@ -209,3 +209,13 @@ test('warns about a name-like line without a level line', () => {
   const [{ warnings }] = parseSpellBlocks(`${FROST_NIP}\n\nBroken Thing\nSome text without a header.`);
   assert.ok(warnings.some(w => w.includes('"Broken Thing" looks like another spell name')));
 });
+
+test('wikidot-style pages: Source and Spell Lists lines', () => {
+  const r = parseSpellBlocks(`Grave Chill\nSource: Player's Handbook\nNecromancy Cantrip\nCasting Time: Action\nRange: 30 feet\nComponents: V\nDuration: Instantaneous\nA chill strikes one creature, which makes a Constitution saving throw or takes 1d6 Cold damage.\nSpell Lists. Sorcerer, Wizard\n\nMist Step\nSource: Player's Handbook\nLevel 2 Conjuration\nCasting Time: Bonus Action\nRange: Self\nComponents: V\nDuration: Instantaneous\nYou vanish in mist and reappear up to 30 feet away.\nSpell Lists. Wizard`);
+  assert.equal(r.length, 2);
+  assert.equal(r[0].spell.id, 'grave-chill');
+  assert.deepEqual(r[0].spell.classes, ['Sorcerer', 'Wizard']);
+  assert.ok(!/Spell Lists|Source/.test(r[0].spell.text));
+  assert.equal(r[1].spell.name, 'Mist Step');
+  assert.equal(r[1].spell.level, 2);
+});

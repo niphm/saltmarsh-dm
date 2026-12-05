@@ -305,14 +305,28 @@ const parseBlock = (nameLine, header, lines) => {
   return { spell, warnings };
 };
 
+// Lines some sites (e.g. wikidot) add around a spell: "Source: Player's Handbook", "Spell Lists. Cleric, Wizard".
+const SOURCE_LINE_RE = /^Source:\s/i;
+const SPELL_LISTS_RE = /^\**_?Spell Lists\.?_?\**:?\s*(.+)$/i;
+const withSpellLists = (block, body) => {
+  const keep = [];
+  let lists = null;
+  for (const l of body) { const m = l.match(SPELL_LISTS_RE); if (m) lists = m[1]; else keep.push(l); }
+  const result = block(keep);
+  if (lists && !result.spell.classes.length) {
+    result.spell.classes = lists.split(/,|\band\b/).map(c => titleCase(c.replace(/\(.*?\)/g, '').trim())).filter(Boolean);
+  }
+  return result;
+};
+
 export const parseSpellBlocks = text => {
-  const lines = normalise(text);
+  const lines = normalise(text).filter(l => !SOURCE_LINE_RE.test(l));
   const headers = [];
   lines.forEach((l, idx) => { const h = l && matchHeader(l); if (h) headers.push({ idx, h }); });
   if (!headers.length) {
     const nonEmpty = lines.findIndex(Boolean);
     if (nonEmpty < 0) return [];
-    return [parseBlock(cleanName(lines[nonEmpty]), null, lines.slice(nonEmpty + 1))];
+    return [withSpellLists(body => parseBlock(cleanName(lines[nonEmpty]), null, body), lines.slice(nonEmpty + 1))];
   }
   // The name is the last non-empty line before each header line.
   const starts = headers.map(({ idx, h }) => {
@@ -323,7 +337,7 @@ export const parseSpellBlocks = text => {
   return starts.map((s, k) => {
     const end = k + 1 < starts.length ? (starts[k + 1].nameIdx >= 0 ? starts[k + 1].nameIdx : starts[k + 1].idx) : lines.length;
     const name = s.nameIdx >= 0 && (k === 0 || s.nameIdx > starts[k - 1].idx) ? cleanName(lines[s.nameIdx]) : '';
-    return parseBlock(name, s.h, lines.slice(s.idx + 1, end));
+    return withSpellLists(body => parseBlock(name, s.h, body), lines.slice(s.idx + 1, end));
   });
 };
 

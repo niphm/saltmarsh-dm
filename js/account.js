@@ -245,6 +245,8 @@ function renderImport() {
           <p>Paste several spells at once; start each with its name line followed by the
             "Level N School (Classes)" or "School Cantrip (Classes)" line. "Casting Time: 1 minute or Ritual",
             "Reaction, which you take when...", "Concentration, up to 1 minute" and "Cantrip Upgrade." are understood.</p>
+          <p>Bulk import: paste as many spells as you like in one go. When copying from a website, include each spell's name
+            line above it; "Source: ..." and "Spell Lists. ..." lines are handled. Saved spells replace their "Needs text" placeholders.</p>
         </details>
         <label class="label imp-label" for="impText">Spell text</label>
         <textarea class="field imp-text" id="impText" rows="10" spellcheck="false" autocapitalize="off" autocomplete="off"
