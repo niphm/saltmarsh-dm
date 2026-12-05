@@ -109,3 +109,7 @@
 @media (min-width: 900px) {
   .imp { max-width: 760px; margin: 0 auto; }
 }
+
+.imp-missing { display: flex; flex-wrap: wrap; gap: 6px; }
+.imp-missing .chip { min-height: 40px; }
+.imp-missing .chip small { color: var(--muted); font-weight: 600; }

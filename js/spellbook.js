@@ -34,7 +34,7 @@ export const GROUPS = [
   { key: 'dur', label: 'Duration', values: ['instant', 'minute', 'under-hour', 'hour-plus', 'dispelled', 'special'],
     lbl: v => ({ instant: 'Instant', minute: '≤1 min', 'under-hour': '<1 hr', 'hour-plus': '1 hr+', dispelled: 'Until dispelled', special: 'Special' }[v]),
     active: v => `Duration ${({ instant: 'Instant', minute: '≤1 min', 'under-hour': '<1 hr', 'hour-plus': '1 hr+', dispelled: 'Until dispelled', special: 'Special' }[v])}` },
-  { key: 'src', label: 'Source', values: ['srd', 'phb', 'homebrew'], lbl: v => ({ srd: 'SRD', phb: 'PHB 2024', homebrew: 'Homebrew' }[v]) }
+  { key: 'src', label: 'Source', values: ['missing', 'srd', 'phb', 'homebrew'], lbl: v => ({ missing: 'Needs text', srd: 'SRD', phb: 'PHB 2024', homebrew: 'Homebrew' }[v]) }
 ];
 const GROUP = Object.fromEntries(GROUPS.map(g => [g.key, g]));
 const FILTER_KEYS = [...GROUPS.map(g => g.key), 'npc'];
@@ -187,7 +187,8 @@ const npcControls = s => {
 
 const cardHtml = (s, ctx, open) => {
   const known = ctx.npcActive && ctx.knows?.(s.id);
-  const pills = [
+  const stub = s.hasText === false && s.school === 'Unknown';  // name-only placeholder for a non-SRD spell
+  const pills = stub ? pill('Needs text', 'missing') : [
     pill(s.cast.text, s.cast.unit === 'reaction' || s.cast.unit === 'bonus' ? 'cast' : ''),
     pill(s.range.text),
     s.area ? pill(s.area.text) : '',
@@ -197,7 +198,7 @@ const cardHtml = (s, ctx, open) => {
     s.dur.conc ? pill('Concentration', 'conc') : ''
   ].join('');
 
-  const tiles = [
+  const tiles = stub ? '' : [
     kv('Casting time', s.cast.text + (s.ritual ? ' or Ritual' : ''), s.cast.cond || ''),
     kv('Range', s.range.text, s.area?.text || ''),
     kv('Duration', s.dur.text),
@@ -216,11 +217,11 @@ const cardHtml = (s, ctx, open) => {
     + `<span class="spell-name">${escapeHtml(s.name)}</span>`
     + (s.ritual ? '<span class="spell-ritual" title="Can be cast as a Ritual">Ritual</span>' : '')
     + (known ? `<span class="spell-known" title="Known by ${escapeHtml(ctx.npcName)}"><span class="sr-only">Known by ${escapeHtml(ctx.npcName)}</span></span>` : '')
-    + `<span class="spell-source">${escapeHtml(s.school)} · ${escapeHtml(s.classes.join(', '))}</span></div>`
+    + `<span class="spell-source">${stub ? 'PHB 2024 · not entered yet' : `${escapeHtml(s.school)} · ${escapeHtml(s.classes.join(', '))}`}</span></div>`
     + `<span class="spell-level${s.level === 0 ? ' cantrip' : ''}">${levelLabel(s.level)}</span></div>`
     + `<div class="spell-meta">${pills}</div></summary>`
-    + `<div class="spell-body"><div class="spell-grid">${tiles}</div>`
-    + (s.hasText === false ? '<p class="spell-missing">Rules text not entered yet — add it on the Import page.</p>' : `<div class="spell-text">${renderText(s.text)}${extra}</div>`)
+    + `<div class="spell-body">${tiles ? `<div class="spell-grid">${tiles}</div>` : ''}`
+    + (s.hasText === false ? '<p class="spell-missing">Rules text not entered yet. <a href="#/import?name=' + encodeURIComponent(s.name) + '">Add it on the Import page</a>.</p>' : `<div class="spell-text">${renderText(s.text)}${extra}</div>`)
     + `<p class="spell-src">Source: ${escapeHtml(s.source)}</p>`
     + `<div class="spell-npc"${controls ? '' : ' hidden'}>${controls}</div>`
     + `</div></details>`;

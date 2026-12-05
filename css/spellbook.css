@@ -150,3 +150,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible, .chip:focus-v
   .sb-row .sb-sort { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .sb-filters { transition: none !important; } }
+
+/* Name-only placeholders for non-SRD spells awaiting private import */
+.spell-pill.missing { border-color: var(--gold-line); color: var(--gold-soft); border-style: dashed; }
+.spell-missing a { color: var(--accent-bright); font-weight: 700; }

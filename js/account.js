@@ -4,7 +4,7 @@
 import { bus, escapeHtml, formatText, toast } from './bus.js';
 import { store, auth } from './store.js';
 import { parseSpellBlocks, spellToText, slugify, SCHOOLS } from './spellparse.js';
-import { getSpell } from './data.js';
+import { getSpell, missingSpells } from './data.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const SOURCES = ['PHB 2024', 'Homebrew'];
@@ -268,6 +268,14 @@ function renderImport() {
       </div>
 
       <section class="card">
+        <h2 class="card-title">Spells that need text <span class="imp-count" id="impMissingCount"></span></h2>
+        <p class="imp-lead">2024 spells that aren't in the SRD, so the app only knows their name and level. Tap one to start its
+          entry above, paste the full spell from your book, then Preview and Save. This list is a best-effort guess; tell Claude if a
+          spell is missing or shouldn't be here.</p>
+        <div class="imp-missing" id="impMissing"></div>
+      </section>
+
+      <section class="card">
         <h2 class="card-title">Saved private spells <span class="imp-count" id="impCount"></span></h2>
         <div id="impSaved"></div>
         <div class="imp-backup">
@@ -296,9 +304,44 @@ function renderImport() {
   $('#impExport', root).addEventListener('click', exportJson);
   $('#impFile', root).addEventListener('change', importJson);
 
+  $('#impMissing', root).addEventListener('click', e => {
+    const b = e.target.closest('[data-missing]');
+    if (b) startEntry(b.dataset.missing);
+  });
+  bus.on('data:ready', renderMissing);
+  bus.on('route', r => {
+    if (r.view !== 'import') return;
+    const name = new URLSearchParams(r.query || '').get('name');
+    if (name) startEntry(name);
+  });
+
   renderModeNote();
   renderSaved();
+  renderMissing();
 }
+
+function renderMissing() {
+  const el = $('#impMissing');
+  if (!el) return;
+  const list = missingSpells();
+  $('#impMissingCount').textContent = list.length ? `(${list.length})` : '';
+  el.innerHTML = list.length
+    ? list.map(s => `<button class="chip" type="button" data-missing="${escapeHtml(s.name)}">${escapeHtml(s.name)} <small>${s.level === 0 ? 'C' : 'L' + s.level}</small></button>`).join('')
+    : '<p class="imp-lead">All caught up: every listed spell has text.</p>';
+}
+
+// Prefill the textarea with a spell's name so the pasted text lands under it.
+function startEntry(name) {
+  const ta = $('#impText');
+  if (!ta) return;
+  if (!ta.value.trim() || confirmReplaceStub(ta.value)) ta.value = `${name}\n`;
+  editingId = null;
+  setStatus(`Paste the rest of "${name}" under its name (starting with the "Level N School (Classes)" line), then Preview.`, 'ok');
+  ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+const confirmReplaceStub = v => v.trim().split('\n').length <= 1;
 
 const setStatus = (msg, kind = '') => { const el = $('#impStatus'); if (el) { el.textContent = msg; el.dataset.kind = kind; } };
 

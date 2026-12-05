@@ -1,0 +1,15 @@
+{
+ "note": "Names and spell levels only (no rules text) of 2024 Player's Handbook spells that are not in SRD 5.2.1. Best-effort list compiled by hand on 2026-12-05; verify against the book. Placeholders show as 'Needs text' until their text is imported privately.",
+ "spells": [
+  ["Blade Ward", 0], ["Friends", 0], ["Mind Sliver", 0], ["Thorn Whip", 0], ["Toll the Dead", 0],
+  ["Armor of Agathys", 1], ["Arms of Hadar", 1], ["Compelled Duel", 1], ["Hail of Thorns", 1], ["Thunderous Smite", 1], ["Witch Bolt", 1], ["Wrathful Smite", 1],
+  ["Arcane Vigor", 2], ["Beast Sense", 2], ["Cordon of Arrows", 2], ["Summon Beast", 2],
+  ["Aura of Vitality", 3], ["Blinding Smite", 3], ["Conjure Barrage", 3], ["Crusader's Mantle", 3], ["Elemental Weapon", 3], ["Feign Death", 3], ["Hunger of Hadar", 3], ["Lightning Arrow", 3], ["Summon Fey", 3], ["Summon Undead", 3],
+  ["Aura of Purity", 4], ["Find Greater Steed", 4], ["Fount of Moonlight", 4], ["Grasping Vine", 4], ["Staggering Smite", 4], ["Summon Aberration", 4], ["Summon Construct", 4], ["Summon Elemental", 4],
+  ["Banishing Smite", 5], ["Circle of Power", 5], ["Conjure Volley", 5], ["Destructive Wave", 5], ["Jallarzi's Storm of Radiance", 5], ["Steel Wind Strike", 5], ["Summon Celestial", 5], ["Swift Quiver", 5], ["Synaptic Static", 5], ["Yolande's Regal Presence", 5],
+  ["Summon Fiend", 6], ["Tasha's Bubbling Cauldron", 6],
+  ["Power Word Fortify", 7],
+  ["Telepathy", 8],
+  ["Psychic Scream", 9]
+ ]
+}
