@@ -726,6 +726,7 @@ const renderEditorForm = () => {
     <div class="npc-form-top">
       <a class="button small ghost npc-back" href="#/npcs">← All NPCs</a>
       <button type="button" class="button small primary" data-npc-action="ed-play" data-id="${id}">Use in play ▸</button>
+      <button type="button" class="button small ghost" data-npc-action="ed-duplicate" data-id="${id}">Duplicate</button>
     </div>
     <div class="npc-form-grid">
       <div><label class="label" for="npcName">Name</label><input class="field" id="npcName" data-npc-field="name" value="${escapeHtml(n.name)}" autocomplete="off"></div>

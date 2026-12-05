@@ -3,13 +3,13 @@
 
 /* ---------- Roster bar ---------- */
 #npcBar { position: sticky; top: var(--safe-top); z-index: 20; margin: 0 -12px; padding: 6px 12px;
-  background: linear-gradient(180deg, var(--page-top) 70%, hsl(var(--h) 80% 5% / 0)); transition: background .4s; }
+  background: var(--page-top); transition: background .4s; }
 #npcBar::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--safe-top); background: var(--page-top); }
 #npcBar:empty { display: none; }
 /* Spellbook's sticky toolbar stacks under the sticky roster bar (--npc-bar-h is measured by npc.js). */
 #view-spells.sb-root, #view-spells .sb-root { --sb-sticky-top: var(--npc-bar-h, 0px); }
 .npc-bar-scroll { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
-  scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 2px 0; }
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 2px 2px 4px; }
 .npc-bar-scroll::-webkit-scrollbar { display: none; }
 .npc-chip { flex: none; scroll-snap-align: start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 12px 4px 9px;
   border: 1px solid var(--line); border-radius: 999px; background: var(--ghost-bg); color: var(--text); text-decoration: none;
