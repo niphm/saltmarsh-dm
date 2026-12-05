@@ -30,6 +30,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Cache-bust assets with the commit SHA
+        run: |
+          V=${GITHUB_SHA::8}
+          sed -i -E "s#(href=\"css/[a-z]+\.css)\"#\1?v=$V\"#g; s#(src=\"js/app\.js)\"#\1?v=$V\"#" index.html
+          sed -i -E "s#(from '\./[a-z]+\.js)'#\1?v=$V'#g; s#(import\('\./[a-z]+\.js)'#\1?v=$V'#g" js/*.js
+          sed -i -E "s#'data/([a-z0-9-]+\.json)'#'data/\1?v=$V'#g" js/*.js
+          grep -o 'v=[0-9a-f]*' index.html | head -2
       - uses: actions/upload-pages-artifact@v3
         with: { path: . }
       - id: deployment
