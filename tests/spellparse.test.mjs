@@ -219,3 +219,12 @@ test('wikidot-style pages: Source and Spell Lists lines', () => {
   assert.equal(r[1].spell.name, 'Mist Step');
   assert.equal(r[1].spell.level, 2);
 });
+
+test('breadcrumb names and repeated page titles are cleaned up', () => {
+  const r = parseSpellBlocks(`Grave Chill\nHome » All Spells » Grave Chill\nNecromancy Cantrip (Wizard)\nCasting Time: Action\nRange: 30 feet\nComponents: V\nDuration: Instantaneous\nA chill strikes.\n\nMist Step\nHome » All Spells » Mist Step\nLevel 2 Conjuration (Wizard)\nCasting Time: Bonus Action\nRange: Self\nComponents: V\nDuration: Instantaneous\nYou vanish.`);
+  assert.equal(r.length, 2);
+  assert.equal(r[0].spell.id, 'grave-chill');
+  assert.equal(r[0].spell.text, 'A chill strikes.');
+  assert.deepEqual(r[0].warnings, []);
+  assert.equal(r[1].spell.name, 'Mist Step');
+});

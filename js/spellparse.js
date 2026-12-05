@@ -334,15 +334,21 @@ export const parseSpellBlocks = text => {
     while (n >= 0 && !lines[n]) n--;
     return { nameIdx: n, idx, h };
   });
+  const names = starts.map((s, k) => (s.nameIdx >= 0 && (k === 0 || s.nameIdx > starts[k - 1].idx) ? cleanName(lines[s.nameIdx]) : ''));
   return starts.map((s, k) => {
     const end = k + 1 < starts.length ? (starts[k + 1].nameIdx >= 0 ? starts[k + 1].nameIdx : starts[k + 1].idx) : lines.length;
-    const name = s.nameIdx >= 0 && (k === 0 || s.nameIdx > starts[k - 1].idx) ? cleanName(lines[s.nameIdx]) : '';
-    return withSpellLists(body => parseBlock(name, s.h, body), lines.slice(s.idx + 1, end));
+    const body = lines.slice(s.idx + 1, end);
+    // Web pages often repeat the next spell's title on its own line before a breadcrumb ("Friends" then
+    // "Home » All Spells » Friends"); drop trailing lines that are just the next spell's name.
+    const next = (names[k + 1] || '').toLowerCase();
+    while (body.length && (!body[body.length - 1] || (next && cleanName(body[body.length - 1]).toLowerCase() === next))) body.pop();
+    return withSpellLists(b => parseBlock(names[k], s.h, b), body);
   });
 };
 
 const cleanName = l => {
-  const n = String(l || '').replace(/^#+\s*/, '').replace(/[*_]/g, '').trim();
+  // "Home » All Spells » Blade Ward" (breadcrumb) -> "Blade Ward"
+  const n = String(l || '').split(/\s*[»›]\s*/).pop().replace(/^#+\s*/, '').replace(/[*_]/g, '').trim();
   return n && n === n.toUpperCase() && /[A-Z]/.test(n) ? titleCase(n) : n;
 };
 
