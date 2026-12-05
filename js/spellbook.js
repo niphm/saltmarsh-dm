@@ -1,5 +1,6 @@
 // Spellbook view: spell list, multi-filter, search, sort, URL hash state. See docs/ARCHITECTURE.md.
 import { allSpells, levelLabel } from './data.js';
+import { structureStatBlock } from './spellparse.js';
 import { bus, escapeHtml, formatText, toast } from './bus.js';
 import * as npc from './npc.js';
 
@@ -181,6 +182,20 @@ const renderText = text => {
   return html;
 };
 
+const statBlockHtml = raw => {
+  const sb = structureStatBlock(raw);
+  const props = sb.props.map(p => `<p class="st-prop"><strong>${escapeHtml(p.label)}</strong> ${formatText(p.value)}</p>`).join('');
+  const abil = sb.abilities ? `<table class="st-abil"><thead><tr><th></th>${sb.abilities.map(a => `<th>${a.ab}</th>`).join('')}</tr></thead><tbody>`
+    + `<tr><th>Score</th>${sb.abilities.map(a => `<td>${escapeHtml(a.score)}</td>`).join('')}</tr>`
+    + `<tr><th>Mod</th>${sb.abilities.map(a => `<td>${escapeHtml(a.mod)}</td>`).join('')}</tr>`
+    + `<tr><th>Save</th>${sb.abilities.map(a => `<td>${escapeHtml(a.save)}</td>`).join('')}</tr></tbody></table>` : '';
+  const sections = sb.sections.map(sec => (sec.title ? `<h5 class="st-sec">${escapeHtml(sec.title)}</h5>` : '')
+    + sec.entries.map(e => `<p>${e.lead ? `<strong><em>${escapeHtml(e.lead)}.</em></strong> ` : ''}${formatText(e.text)}</p>`).join('')).join('');
+  return `<section class="statblock">${sb.name ? `<h4 class="st-name">${escapeHtml(sb.name)}</h4>` : ''}`
+    + (sb.type ? `<p class="st-type">${escapeHtml(sb.type)}</p>` : '')
+    + (props || abil ? `<div class="st-core">${props}${abil}</div>` : '') + sections + '</section>';
+};
+
 const npcControls = s => {
   try { return npc.castControls?.(s) || ''; } catch (e) { console.error(e); return ''; }
 };
@@ -208,7 +223,7 @@ const cardHtml = (s, ctx, open) => {
     s.damage.length ? kv('Damage', damageText(s.damage)) : ''
   ].join('');
 
-  const extra = (s.upcast ? `<p class="spell-upcast"><strong>Using a Higher-Level Spell Slot:</strong> ${formatText(s.upcast)}</p>` : '')
+  const extra = (s.statBlocks || []).map(statBlockHtml).join('') + (s.upcast ? `<p class="spell-upcast"><strong>Using a Higher-Level Spell Slot:</strong> ${formatText(s.upcast)}</p>` : '')
     + (s.cantripUpgrade ? `<p class="spell-upcast"><strong>Cantrip Upgrade:</strong> ${formatText(s.cantripUpgrade)}</p>` : '');
   const controls = open ? npcControls(s) : '';
 

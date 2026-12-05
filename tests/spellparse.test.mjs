@@ -2,7 +2,7 @@
 // Samples are short invented/paraphrased spells in the 2024 PHB layout (no copyrighted rules text).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSpellBlocks, spellToText, slugify } from '../js/spellparse.js';
+import { parseSpellBlocks, spellToText, slugify, structureStatBlock } from '../js/spellparse.js';
 
 const EMBER_LANCE = `Ember Lance
 Level 3 Evocation (Sorcerer, Wizard)
@@ -227,4 +227,61 @@ test('breadcrumb names and repeated page titles are cleaned up', () => {
   assert.equal(r[0].spell.text, 'A chill strikes.');
   assert.deepEqual(r[0].warnings, []);
   assert.equal(r[1].spell.name, 'Mist Step');
+});
+
+const SUMMON = `Call Puddle Spirit
+Level 2 Conjuration (Druid, Wizard)
+Casting Time: Action
+Range: 60 feet
+Components: V, S, M (a wet pebble worth 100+ GP)
+Duration: Concentration, up to 1 hour
+You call a little spirit of rainwater. It uses the Puddle Spirit stat block below and obeys your commands.
+Puddle Spirit
+Small Elemental, Neutral
+Armor Class: 10 + the spell's level
+Hit Points: 8 + 4 for each spell level
+above 2
+Speed: 20 ft., Swim 40 ft.
+STR (Mod/Save)\tDEX\tCON\tINT\tWIS\tCHA
+12 (+1/+1)\t14 (+2/+2)\t13 (+1/+1)\t4 (−3/−3)\t10 (+0/+0)\t6 (−2/−2)
+Senses: Passive Perception 10
+Languages: Understands the languages you know
+Challenge Rating: None (XP 0; PB equals your Proficiency Bonus)
+Traits
+Slippery. The spirit can move through a space as narrow as
+1 inch without squeezing.
+Actions
+Splash. Melee Attack Roll: Bonus equals your spell attack modifier, reach 5 ft. Hit: 1d6 + 2 Bludgeoning damage.
+Using a Higher-Level Spell Slot. Use the slot's level for the spell's level in the stat block.`;
+
+test('summoning spells: stat block is split from the rules text', () => {
+  const [r] = parseSpellBlocks(SUMMON);
+  const s = r.spell;
+  assert.deepEqual(r.warnings, []);
+  assert.equal(s.text, 'You call a little spirit of rainwater. It uses the Puddle Spirit stat block below and obeys your commands.');
+  assert.deepEqual(s.damage, []);  // Bludgeoning comes from the creature, not the spell
+  assert.equal(s.upcast, "Use the slot's level for the spell's level in the stat block.");
+  assert.equal(s.statBlocks.length, 1);
+  assert.equal(s.statBlocks[0].name, 'Puddle Spirit');
+  const sb = structureStatBlock(s.statBlocks[0]);
+  assert.equal(sb.type, 'Small Elemental, Neutral');
+  assert.deepEqual(sb.props.map(p => p.label), ['Armor Class', 'Hit Points', 'Speed', 'Senses', 'Languages', 'Challenge Rating']);
+  assert.equal(sb.props[1].value, '8 + 4 for each spell level above 2');
+  assert.deepEqual(sb.abilities.map(a => `${a.ab} ${a.score} ${a.mod} ${a.save}`), ['STR 12 +1 +1', 'DEX 14 +2 +2', 'CON 13 +1 +1', 'INT 4 -3 -3', 'WIS 10 +0 +0', 'CHA 6 -2 -2']);
+  assert.deepEqual(sb.sections.map(x => x.title), ['Traits', 'Actions']);
+  assert.equal(sb.sections[0].entries[0].lead, 'Slippery');
+  assert.equal(sb.sections[0].entries[0].text, 'The spirit can move through a space as narrow as 1 inch without squeezing.');
+  assert.equal(sb.sections[1].entries[0].lead, 'Splash');
+  // Edit round-trip keeps the stat block
+  const [again] = parseSpellBlocks(spellToText(s));
+  assert.deepEqual(again.spell.statBlocks, s.statBlocks);
+  assert.equal(again.spell.upcast, s.upcast);
+});
+
+test('stat block in D&D Beyond style (AC/HP, ability rows)', () => {
+  const text = SUMMON.replace(/Armor Class: /, 'AC ').replace(/Hit Points: /, 'HP ')
+    .replace(/STR \(Mod\/Save\).*\n.*\n/, 'Str 12 +1 +1 Dex 14 +2 +2 Con 13 +1 +1\nInt 4 −3 −3 Wis 10 +0 +0 Cha 6 −2 −2\n');
+  const sb = structureStatBlock(parseSpellBlocks(text)[0].spell.statBlocks[0]);
+  assert.equal(sb.props[0].label, 'AC');
+  assert.deepEqual(sb.abilities.map(a => a.mod), ['+1', '+2', '+1', '-3', '+0', '-2']);
 });

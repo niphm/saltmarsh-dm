@@ -42,7 +42,7 @@ export const deriveTags = s => ({
 
 const searchText = s => [s.name, s.school, s.classes.join(' '), s.cast.text, s.cast.cond, s.range.text, s.area?.text,
   s.comp.m?.text, s.dur.text, s.attack && `${s.attack} spell attack`, s.save && `${s.save} save`,
-  s.damage.map(d => `${d.dice || ''} ${d.type}`).join(' '), s.upcast, s.cantripUpgrade, s.text, s.source,
+  s.damage.map(d => `${d.dice || ''} ${d.type}`).join(' '), s.upcast, s.cantripUpgrade, s.text, (s.statBlocks || []).map(b => [b.name, ...(b.lines || [])].join(' ')).join(' '), s.source,
   s.ritual && 'ritual', s.dur.conc && 'concentration'].filter(Boolean).join(' ').toLowerCase();
 
 const rebuild = () => {

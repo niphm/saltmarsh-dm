@@ -413,7 +413,8 @@ function renderPreview() {
       (s.attack || s.save) && ['Attack / save', escapeHtml([s.attack && `${s.attack} spell attack`, s.save && `${s.save} save`].filter(Boolean).join(', '))],
       s.damage.length && ['Damage', escapeHtml(s.damage.map(d => `${d.dice || ''} ${d.type}`.trim()).join(', '))],
       s.upcast && ['Higher level', escapeHtml(s.upcast)],
-      s.cantripUpgrade && ['Cantrip upgrade', escapeHtml(s.cantripUpgrade)]
+      s.cantripUpgrade && ['Cantrip upgrade', escapeHtml(s.cantripUpgrade)],
+      s.statBlocks?.length && ['Stat block', s.statBlocks.map(b => `${escapeHtml(b.name || 'Creature')} <span class="imp-dim">(${b.lines.length} lines)</span>`).join(', ')]
     ].filter(Boolean);
     const paras = s.text ? s.text.split('\n') : [];
     return `
@@ -614,6 +615,7 @@ function normalizeSpell(x) {
     save: x.save || null,
     damage: Array.isArray(x.damage) ? x.damage.filter(d => d && d.type).map(d => ({ dice: d.dice || null, type: String(d.type) })) : [],
     upcast: x.upcast || null,
+    statBlocks: Array.isArray(x.statBlocks) ? x.statBlocks.filter(b => b && Array.isArray(b.lines)).map(b => ({ name: String(b.name || ''), lines: b.lines.map(String) })) : undefined,
     cantripUpgrade: x.cantripUpgrade || null,
     text: String(x.text || ''),
     source: String(x.source || 'PHB 2024'),

@@ -112,6 +112,21 @@ button:focus-visible, select:focus-visible, summary:focus-visible, .chip:focus-v
 .spell-text ul { margin: 0 0 9px; padding-left: 20px; }
 .spell-text strong { color: var(--paper); }
 .spell-upcast strong { color: var(--accent-soft); }
+/* Creature stat block (summoning spells) */
+.statblock { margin: 12px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); border-top: 3px solid var(--accent-soft); background: rgba(0,0,0,.2); }
+.statblock .st-name { margin: 0; color: var(--paper); font-size: 16px; font-weight: 700; letter-spacing: .02em; }
+.statblock .st-type { margin: 0 0 8px; color: var(--muted); font-size: 13px; font-style: italic; }
+.statblock .st-core { padding: 6px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.statblock .st-prop { margin: 0 0 4px; font-size: 13px; line-height: 1.45; }
+.statblock .st-prop strong { color: var(--accent-soft); }
+.statblock .st-abil { width: 100%; margin: 6px 0 2px; border-collapse: collapse; table-layout: fixed; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+.statblock .st-abil th, .statblock .st-abil td { padding: 3px 1px; }
+.statblock .st-abil thead th { color: var(--accent-soft); font-weight: 700; letter-spacing: .04em; }
+.statblock .st-abil tbody th { width: 3.4em; color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; text-align: left; }
+.statblock .st-abil tbody tr:first-child td { color: var(--paper); font-weight: 700; font-size: 13px; }
+.statblock .st-abil tbody tr + tr td { color: var(--text); }
+.statblock .st-sec { margin: 10px 0 6px; padding-bottom: 3px; border-bottom: 1px solid var(--line); color: var(--accent-soft); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.statblock p { font-size: 13px; }
 .spell-missing { margin-top: 10px; padding: 10px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-style: italic; }
 .spell-table-wrap { overflow-x: auto; margin: 0 0 10px; }
 .spell-table { width: 100%; border-collapse: collapse; font-size: 13px; }

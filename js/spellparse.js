@@ -212,6 +212,111 @@ const findDamage = text => {
 
 const markLeadIn = p => (p.startsWith('**') ? p : p.replace(LEADIN_RE, (all, name) => (name.split(/\s+/).length <= 6 ? `**_${name}._** ` : all)));
 
+// ---------- creature stat blocks (summoning spells) ----------
+// A stat block starts with a short creature-name line followed by a size/type line ("Small Beast, Neutral")
+// or an Armor Class line. Everything from there to the end of the spell belongs to the stat block, except a
+// "Using a Higher-Level Spell Slot." paragraph, which goes back to the spell.
+
+const SIZE_RE = /^(?:\*\*_?|_)?(?:Tiny|Small|Medium|Large|Huge|Gargantuan)\b/;
+const AC_RE = /^(?:\*\*_?)?(?:Armor Class|AC)\b\s*:?\s*\d/i;
+const STAT_SECTIONS = ['Traits', 'Actions', 'Bonus Actions', 'Reactions', 'Legendary Actions'];
+const SECTION_RE = new RegExp(`^(?:\\*\\*_?|#+\\s*)?(${STAT_SECTIONS.join('|')})(?:_?\\*\\*)?:?$`, 'i');
+const PROP_LABELS = ['Armor Class', 'AC', 'Hit Points', 'HP', 'Speed', 'Initiative', 'Saving Throws', 'Skills',
+  'Damage Resistances', 'Damage Immunities', 'Damage Vulnerabilities', 'Resistances', 'Immunities', 'Vulnerabilities',
+  'Condition Immunities', 'Senses', 'Languages', 'Challenge Rating', 'Challenge', 'CR', 'Proficiency Bonus', 'Gear'];
+const PROP_RE = new RegExp(`^(?:\\*\\*_?)?(${PROP_LABELS.join('|')})(?:_?\\*\\*)?(?:\\s*:\\s*|\\s+)(.+)$`);
+const ABIL = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
+const SIGN = '[+\\u2212\\u2013-]';
+const ABIL_SCORE_RE = new RegExp(`(\\d+)\\s*\\((${SIGN}?\\d+)(?:\\s*\\/\\s*(${SIGN}?\\d+))?\\)`, 'g');
+const ABIL_ROW_RE = new RegExp(`\\b(STR|DEX|CON|INT|WIS|CHA)\\b\\s+(\\d+)\\s+(${SIGN}\\d+)(?:\\s+(${SIGN}\\d+))?`, 'gi');
+const ABIL_JUNK_RE = new RegExp(`\\b(?:STR|DEX|CON|INT|WIS|CHA|Mod|Save|Score)\\b|\\d+\\s*\\(${SIGN}?\\d+(?:\\s*\\/\\s*${SIGN}?\\d+)?\\)|${SIGN}?\\d+|[|\\t\\s/()*_]`, 'gi');
+const isAbilityLine = l => /\b(STR|DEX|CON|INT|WIS|CHA)\b|\d+\s*\(/i.test(l) && !l.replace(ABIL_JUNK_RE, '');
+const isNameLike = l => l && l.length <= 60 && !/[.:;,!?]$/.test(l) && !SECTION_RE.test(l) && !PROP_RE.test(l) && /^[*_#\s]*[A-Z]/.test(l);
+const nextNonBlank = (lines, k) => { let j = k + 1; while (j < lines.length && !lines[j]) j++; return j < lines.length ? j : -1; };
+
+// Index in `lines` where each stat block starts (its name line, or the AC line if there is no name).
+const statStarts = lines => {
+  const out = [];
+  let inBlock = false;
+  for (let k = 0; k < lines.length; k++) {
+    const l = lines[k];
+    if (!l) continue;
+    const j = nextNonBlank(lines, k);
+    if (isNameLike(l) && !SIZE_RE.test(l) && j > 0 && (SIZE_RE.test(lines[j]) || AC_RE.test(lines[j]))) { out.push(k); inBlock = true; k = j; continue; }
+    if (!inBlock && AC_RE.test(l)) { out.push(k); inBlock = true; }
+  }
+  return out;
+};
+
+const cleanStatLine = l => l.replace(/^#+\s*/, '').trim();
+
+// Split body lines into spell lines, stat blocks [{ name, lines }], and any upcast/cantrip text found inside.
+const splitStatBlocks = lines => {
+  const starts = statStarts(lines);
+  if (!starts.length) return { spellLines: lines, blocks: [], extra: [] };
+  const extra = [];
+  const blocks = starts.map((st, n) => {
+    const seg = lines.slice(st, n + 1 < starts.length ? starts[n + 1] : lines.length);
+    const hasName = !AC_RE.test(seg[0]);
+    const name = hasName ? cleanStatLine(seg[0]).replace(/[*_]/g, '') : '';
+    const out = [];
+    for (let k = hasName ? 1 : 0; k < seg.length; k++) {
+      const l = seg[k];
+      if (!l) continue;
+      if (UPCAST_RE.test(l) || CANTRIP_RE.test(l)) {
+        let p = l;
+        while (k + 1 < seg.length && seg[k + 1] && (!/[.!?:")]$/.test(p) || /^[a-z(0-9]/.test(seg[k + 1]))) p += ` ${seg[++k]}`;
+        extra.push(p);
+        continue;
+      }
+      out.push(cleanStatLine(l));
+    }
+    return { name, lines: out };
+  });
+  return { spellLines: lines.slice(0, starts[0]), blocks, extra };
+};
+
+// Turn a stored stat block into display parts:
+// { name, type, props: [{label, value}], abilities: [{ab, score, mod, save}] | null, sections: [{title, entries: [{lead, text}]}] }
+export const structureStatBlock = sb => {
+  const res = { name: sb.name || '', type: '', props: [], abilities: null, sections: [] };
+  let section = { title: '', entries: [] };
+  res.sections.push(section);
+  const abilLines = [];
+  let last = null;  // what a wrapped continuation line appends to
+  const ends = t => /[.!?:")]$/.test(t);
+  for (const raw of sb.lines || []) {
+    const l = raw.trim();
+    if (!l) continue;
+    let m;
+    if (!res.type && !res.props.length && SIZE_RE.test(l)) { res.type = l.replace(/[*_]/g, ''); last = null; continue; }
+    if (isAbilityLine(l)) { abilLines.push(l); last = null; continue; }
+    if ((m = l.match(SECTION_RE))) { section = { title: titleCase(m[1]), entries: [] }; res.sections.push(section); last = null; continue; }
+    if (section.title === '' && (m = l.match(PROP_RE))) { last = { label: m[1], value: m[2].trim() }; res.props.push(last); continue; }
+    if (last && 'text' in last && (/^[a-z(0-9]/.test(l) || !ends(last.text))) { last.text += ` ${l}`; continue; }
+    if (last && 'value' in last && /^[a-z(0-9]/.test(l)) { last.value += ` ${l}`; continue; }
+    const lead = l.match(/^(?:\*\*_?)?([A-Z][^.:]{0,60}?)\.(?:_?\*\*)?\s+(?=\S)/);
+    last = lead && lead[1].split(/\s+/).length <= 8
+      ? { lead: lead[1].replace(/[*_]/g, ''), text: l.slice(lead[0].length) }
+      : { lead: '', text: l.replace(/^\*\*_?|_?\*\*$/g, '') };
+    section.entries.push(last);
+  }
+  if (abilLines.length) {
+    const all = abilLines.join(' ');
+    const scores = [...all.matchAll(ABIL_SCORE_RE)];
+    const rows = [...all.matchAll(ABIL_ROW_RE)];
+    const fix = v => (v == null ? null : v.replace(/[−–]/, '-').replace(/^(\d)/, '+$1'));
+    if (scores.length === 6) res.abilities = scores.map((x, k) => ({ ab: ABIL[k], score: x[1], mod: fix(x[2]), save: fix(x[3]) || fix(x[2]) }));
+    else if (rows.length === 6) res.abilities = rows.map(x => ({ ab: x[1].toUpperCase(), score: x[2], mod: fix(x[3]), save: fix(x[4]) || fix(x[3]) }));
+    else res.sections[0].entries.unshift(...abilLines.map(t => ({ lead: '', text: t })));
+  }
+  res.sections = res.sections.filter(s => s.title || s.entries.length);
+  return res;
+};
+
+// Stat block -> pasteable lines (used by spellToText and search).
+export const statBlockText = sb => [sb.name, ...(sb.lines || [])].filter(Boolean).join('\n');
+
 // ---------- block parser ----------
 
 const parseBlock = (nameLine, header, lines) => {
@@ -279,14 +384,15 @@ const parseBlock = (nameLine, header, lines) => {
     if (!known) warnings.push(`Duration "${fields.dur}" not recognised (no timer)`);
   } else warnings.push('Missing duration');
 
-  const bodyLines = lines.slice(i);
+  const { spellLines: bodyLines, blocks: statBlocks, extra: statExtra } = splitStatBlocks(lines.slice(i));
+  if (statBlocks.length) spell.statBlocks = statBlocks;
   // A short title-like line after a blank line is probably another spell missing its level/school line.
   bodyLines.forEach((l, k) => {
     if (k > 0 && !bodyLines[k - 1] && l && l.length <= 40 && !/[.:;,!?]$/.test(l) && /^[A-Z][\w'/-]*(\s+[A-Z][\w'/-]*|\s+(of|the|and|to|from))*$/.test(l)) {
       warnings.push(`"${l}" looks like another spell name but has no "Level N School" line after it, so it was kept as rules text`);
     }
   });
-  const paras = toParagraphs(bodyLines);
+  const paras = [...toParagraphs(bodyLines), ...statExtra];
   const body = [];
   for (const p of paras) {
     if (UPCAST_RE.test(p)) spell.upcast = (spell.upcast ? `${spell.upcast} ` : '') + p.replace(UPCAST_RE, '').trim();
@@ -366,6 +472,7 @@ export const spellToText = s => {
   const comp = [c.v && 'V', c.s && 'S', c.m && (c.m.text ? `M (${c.m.text})` : 'M')].filter(Boolean).join(', ');
   const out = [s.name, `${header}${cls}`, `Casting Time: ${cast}`, `Range: ${range}`, `Components: ${comp || 'None'}`,
     `Duration: ${s.dur?.text || 'Special'}`, ...String(s.text || '').split(/\n+/).filter(Boolean)];
+  (s.statBlocks || []).forEach(sb => out.push('', statBlockText(sb)));
   if (s.upcast) out.push(`Using a Higher-Level Spell Slot. ${s.upcast}`);
   if (s.cantripUpgrade) out.push(`Cantrip Upgrade. ${s.cantripUpgrade}`);
   return out.join('\n');
