@@ -1,0 +1,204 @@
+/* NPC module: roster bar, active NPC panel (slots, effects), cast controls, editor, confirm sheet.
+   Uses base.css tokens (re-hued by --h). --npc-h is a per-NPC hue for dots/swatches only. */
+
+/* ---------- Roster bar ---------- */
+#npcBar { position: sticky; top: var(--safe-top); z-index: 20; margin: 0 -12px; padding: 6px 12px;
+  background: linear-gradient(180deg, var(--page-top) 70%, hsl(var(--h) 80% 5% / 0)); transition: background .4s; }
+#npcBar::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--safe-top); background: var(--page-top); }
+#npcBar:empty { display: none; }
+/* Spellbook's sticky toolbar stacks under the sticky roster bar (--npc-bar-h is measured by npc.js). */
+#view-spells.sb-root, #view-spells .sb-root { --sb-sticky-top: var(--npc-bar-h, 0px); }
+.npc-bar-scroll { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 2px 0; }
+.npc-bar-scroll::-webkit-scrollbar { display: none; }
+.npc-chip { flex: none; scroll-snap-align: start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 12px 4px 9px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--ghost-bg); color: var(--text); text-decoration: none;
+  font-size: 13px; font-weight: 700; line-height: 1.1; position: relative; }
+.npc-chip[aria-pressed="true"] { border-color: hsl(var(--npc-h, var(--h)) 85% 66%);
+  background: linear-gradient(180deg, hsl(var(--npc-h, var(--h)) 50% 32%), hsl(var(--npc-h, var(--h)) 60% 14%)); color: #fff;
+  box-shadow: 0 0 0 1px hsl(var(--npc-h, var(--h)) 85% 66% / .35), 0 4px 14px rgba(0,0,0,.35); }
+.npc-chip-none[aria-pressed="true"] { border-color: var(--accent-bright); background: linear-gradient(180deg, var(--button-on-top), var(--button-on-bottom)); }
+.npc-chip-add { justify-content: center; min-width: 44px; padding: 4px 14px; color: var(--accent-bright); font-size: 16px; }
+.npc-chip-text { display: inline-flex; flex-direction: column; align-items: flex-start; }
+.npc-chip-name { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.npc-chip-slots { font-size: 10.5px; font-weight: 600; color: var(--muted); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.npc-chip[aria-pressed="true"] .npc-chip-slots { color: hsl(var(--npc-h, var(--h)) 60% 85%); }
+.npc-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: inline-grid; place-items: center;
+  background: hsl(var(--npc-h, var(--h)) 70% 60% / .25); border: 1px solid hsl(var(--npc-h, var(--h)) 80% 66% / .55);
+  font-size: 10.5px; font-weight: 800; color: var(--paper); }
+.npc-badge.is-expired { border-color: var(--red-line); background: var(--red-bg); color: var(--red-text); animation: npc-pulse 1.4s ease-in-out infinite; }
+
+.npc-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: hsl(var(--npc-h, var(--h)) 80% 60%);
+  box-shadow: 0 0 8px hsl(var(--npc-h, var(--h)) 80% 60% / .6); }
+.npc-dot.is-conc { outline: 2px solid var(--gold); outline-offset: 2px; box-shadow: 0 0 10px var(--gold-line); }
+.npc-dot-none { background: transparent; border: 2px dashed var(--muted); box-shadow: none; }
+
+/* ---------- Active NPC panel ---------- */
+#npcPanel:empty { display: none; }
+#npcPanel { margin: 4px 0 12px; }
+.npc-panel { padding: 8px 12px 12px; display: grid; gap: 10px; border-color: var(--line-strong); }
+.npc-panel.is-collapsed { padding: 0 6px; }
+.npc-panel-summary { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--paper); text-align: left; }
+.npc-panel-name { font-family: var(--serif); font-size: 16px; font-weight: 700; white-space: nowrap; }
+.npc-panel-role { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.npc-panel-oneline { flex: 1; min-width: 0; color: var(--text); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.npc-caret { margin-left: auto; color: var(--muted); font-size: 14px; }
+.npc-gold { color: var(--gold); }
+
+.npc-stats { display: flex; flex-wrap: wrap; gap: 6px; }
+.npc-stat { display: inline-flex; align-items: baseline; gap: 6px; min-height: 32px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--ghost-bg); font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.npc-stat b { color: var(--paper); font-size: 15px; letter-spacing: 0; text-transform: none; }
+.npc-edit-link { margin-left: auto; text-decoration: none; color: var(--accent-bright); align-items: center; text-transform: none; font-size: 12px; }
+
+.npc-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 4px 12px; }
+.npc-slot-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.npc-slot-label { flex: none; width: 34px; color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.npc-slot-row.is-pact .npc-slot-label { width: auto; color: var(--accent-soft); }
+.npc-pips { display: flex; flex-wrap: wrap; gap: 0; }
+.npc-pip { width: 34px; height: 38px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+.npc-pip::before { content: ""; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line-strong); background: transparent; transition: background .15s, box-shadow .15s; }
+.npc-pip.is-full::before { border-color: var(--accent-bright); background: radial-gradient(circle at 35% 30%, var(--accent-soft), var(--accent) 60%); box-shadow: 0 0 8px var(--accent-rgb-a); }
+.npc-slot-row.is-pact .npc-pip::before { border-radius: 5px; }
+.npc-pip:active::before { transform: scale(.88); }
+.npc-perday { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--muted); }
+.npc-perday-item { padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.npc-perday-item b { color: var(--paper); }
+
+.npc-effects { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.npc-effects-title { margin: 0 4px 0 0; }
+.npc-effect { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--ghost-bg); color: var(--text); font-size: 12.5px; font-weight: 700; max-width: 100%; text-align: left; }
+.npc-effect-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.npc-effect-dur { color: var(--muted); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.npc-effect-dur::before { content: "· "; }
+.npc-effect-note { color: var(--accent-soft); font-weight: 500; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 9em; }
+.npc-effect.is-conc { border-color: var(--gold-line); color: var(--gold-soft); background: linear-gradient(180deg, rgba(216, 182, 106, .14), rgba(216, 182, 106, .04)); }
+.npc-effect.is-conc .npc-effect-dur { color: var(--gold); }
+.npc-conc-mark { color: var(--gold); }
+.npc-effect.is-open { box-shadow: 0 0 0 2px var(--accent-rgb-a); }
+.npc-effect.is-expired { border-color: var(--red-line); background: var(--red-bg); color: var(--red-text); animation: npc-pulse 1.4s ease-in-out infinite; }
+.npc-effect.is-expired .npc-effect-dur, .npc-effect.is-expired .npc-conc-mark { color: var(--red-text); }
+.npc-effect-add { border-style: dashed; color: var(--accent-bright); }
+@keyframes npc-pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .npc-effect.is-expired, .npc-badge.is-expired { animation: none; } }
+
+.npc-effect-detail, .npc-add-effect { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--tint); }
+.npc-effect-detail-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; color: var(--paper); }
+.npc-effect-detail-head span { color: var(--muted); font-size: 12px; }
+.npc-effect-detail .label { margin: 0; }
+.npc-dmg { display: grid; gap: 4px; }
+.npc-dmg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.npc-dmg-input { width: 84px; flex: none; }
+.npc-dmg-dc { min-width: 104px; color: var(--gold-soft); font-weight: 800; font-variant-numeric: tabular-nums; }
+.npc-effect-detail-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.npc-add-effect-grid { display: grid; grid-template-columns: 1fr 92px; gap: 8px; }
+.npc-check { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-weight: 600; }
+.npc-check input { width: 20px; height: 20px; accent-color: var(--gold); }
+
+.npc-actions { display: grid; grid-template-columns: repeat(3, 1fr) 1.35fr; gap: 6px; }
+.npc-actions .button { min-height: 44px; padding: 0 6px; }
+.npc-undo-hint { margin: -4px 2px 0; color: var(--muted); font-size: 11px; }
+.npc-hint { margin: 0; color: var(--muted); font-size: 12px; }
+
+/* ---------- Cast controls inside spell cards ---------- */
+.npc-cast { display: grid; gap: 8px; margin: 10px 0 0; padding: 10px; border: 1px solid hsl(var(--npc-h, var(--h)) 80% 66% / .35); border-radius: 12px;
+  background: linear-gradient(145deg, hsl(var(--npc-h, var(--h)) 60% 20% / .35), hsl(var(--npc-h, var(--h)) 60% 8% / .35)); }
+.npc-cast-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--paper); font-size: 13px; }
+.npc-cast-meta { padding: 2px 8px; border-radius: 6px; background: var(--ghost-bg); border: 1px solid var(--line); color: var(--accent-soft); font-weight: 700; font-size: 12px; }
+.npc-cast-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.npc-cast-btn { min-width: 120px; }
+.npc-cast-note { color: var(--muted); font-size: 12px; }
+.npc-upcast { display: flex; flex-wrap: wrap; gap: 6px; }
+.npc-upcast .button { min-height: 44px; min-width: 56px; font-variant-numeric: tabular-nums; }
+.npc-upcast .button.is-default { border-color: var(--accent-bright); }
+.npc-cast-warn { margin: 0; color: var(--gold-soft); font-size: 12px; }
+.npc-link { justify-self: start; min-height: 32px; padding: 0 4px; border: 0; background: none; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.npc-link-remove { color: var(--red-text); opacity: .8; }
+
+/* ---------- Confirm sheet ---------- */
+.npc-sheet-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center;
+  padding: 12px 12px calc(12px + var(--safe-bottom)); background: rgba(0, 0, 0, .55); animation: npc-fade .15s ease-out; }
+.npc-sheet { width: 100%; max-width: 440px; padding: 18px; animation: npc-rise .18s ease-out; }
+.npc-sheet-body { margin: 0 0 14px; color: var(--text); }
+.npc-sheet-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+@media (min-width: 700px) { .npc-sheet-backdrop { align-items: center; } }
+@keyframes npc-fade { from { opacity: 0; } }
+@keyframes npc-rise { from { transform: translateY(16px); opacity: 0; } }
+
+/* ---------- Editor ---------- */
+.npc-editor { display: grid; gap: 14px; }
+.npc-list { display: grid; gap: 10px; align-content: start; }
+.npc-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.npc-list-head .card-title { margin: 0; }
+.npc-card { padding: 0; display: grid; border-left: 5px solid hsl(var(--npc-h) 80% 60%); }
+.npc-card.is-current { box-shadow: 0 0 0 2px hsl(var(--npc-h) 80% 60% / .6), 0 10px 27px rgba(0,0,0,.3); }
+.npc-card-main { display: grid; gap: 2px; padding: 12px 14px 8px; color: var(--text); text-decoration: none; }
+.npc-card-name { font-family: var(--serif); font-size: 15px; font-weight: 700; color: var(--paper); }
+.npc-card-active { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-family: var(--sans); font-size: 10px; text-transform: uppercase; letter-spacing: .05em;
+  background: hsl(var(--npc-h) 70% 50% / .3); color: var(--paper); vertical-align: middle; }
+.npc-card-role { color: var(--muted); font-size: 12px; }
+.npc-card-meta { color: var(--accent-soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.npc-card-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; }
+.npc-card-actions .chip, .npc-card-actions .button { min-height: 36px; }
+
+.npc-form { display: grid; gap: 14px; }
+.npc-form::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: hsl(var(--npc-h) 80% 60%); }
+.npc-form-top { display: flex; justify-content: space-between; gap: 8px; }
+.npc-back { display: inline-flex; align-items: center; text-decoration: none; }
+.npc-form-grid { display: grid; gap: 10px; grid-template-columns: 1fr; }
+.npc-fieldset { margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); display: grid; gap: 10px; min-width: 0; }
+.npc-fieldset legend { padding: 0 6px 0 0; }
+.npc-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.npc-swatch { width: 40px; height: 40px; border-radius: 50%; border: 2px solid transparent; background: hsl(var(--npc-h) 80% 60%);
+  box-shadow: inset 0 0 0 2px rgba(0,0,0,.35); }
+.npc-swatch[aria-pressed="true"] { border-color: var(--paper); box-shadow: 0 0 0 3px hsl(var(--npc-h) 80% 60% / .45), inset 0 0 0 2px rgba(0,0,0,.35); }
+.npc-hue { width: 100%; height: 32px; appearance: none; -webkit-appearance: none; border-radius: 999px; background: linear-gradient(90deg,
+  hsl(0 80% 60%), hsl(60 80% 60%), hsl(120 80% 60%), hsl(180 80% 60%), hsl(240 80% 60%), hsl(300 80% 60%), hsl(359 80% 60%)); }
+.npc-hue::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%; border: 3px solid #fff; background: hsl(var(--npc-h) 80% 60%); }
+.npc-hue::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; border: 3px solid #fff; background: hsl(var(--npc-h) 80% 60%); }
+.npc-quickfill-row { display: flex; gap: 8px; }
+.npc-quickfill-row .field { flex: 1; }
+.npc-quickfill-row .button { min-height: 44px; }
+.npc-steppers { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 6px 10px; }
+.npc-stepper { display: flex; align-items: center; gap: 4px; }
+.npc-stepper-label { flex: 1; color: var(--muted); font-size: 12px; font-weight: 800; text-transform: uppercase; }
+.npc-stepper .button { min-width: 40px; min-height: 40px; padding: 0; font-size: 18px; }
+.npc-stepper-value { min-width: 22px; text-align: center; font-weight: 800; color: var(--paper); font-size: 16px; font-variant-numeric: tabular-nums; }
+.npc-spells { display: grid; gap: 10px; }
+.npc-spell-group { display: grid; gap: 4px; }
+.npc-spell-group .label { margin: 0; }
+.npc-spell-row { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 2px 0; border-bottom: 1px solid hsl(var(--h) 90% 66% / .1); }
+.npc-spell-name { flex: 1; min-width: 0; color: var(--paper); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.npc-usage { width: 116px; flex: none; min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
+.npc-perday-input { width: 64px; flex: none; min-height: 40px; padding: 6px 8px; }
+.npc-x { min-width: 40px; min-height: 40px; padding: 0; }
+.npc-picker { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--tint); }
+.npc-picker-head { display: flex; gap: 8px; }
+.npc-picker-head .button { min-height: 44px; }
+.npc-picker-levels { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.npc-picker-levels .chip { flex: none; min-width: 40px; justify-content: center; }
+.npc-picker-results { display: grid; max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
+.npc-pick-row { display: flex; align-items: center; gap: 8px; min-height: 48px; border-bottom: 1px solid hsl(var(--h) 90% 66% / .1); }
+.npc-pick-name { flex: 1; min-width: 0; display: grid; color: var(--paper); font-weight: 600; }
+.npc-pick-name small { color: var(--muted); font-weight: 500; font-size: 11.5px; }
+.npc-pick-row .button { min-width: 84px; min-height: 40px; }
+.npc-notes { min-height: 110px; }
+.npc-form-empty { padding: 60px 22px; }
+
+@media (max-width: 899px) {
+  .npc-editor.has-form .npc-list { display: none; }
+  .npc-editor:not(.has-form) .npc-form-wrap { display: none; }
+}
+@media (min-width: 600px) {
+  .npc-form-grid { grid-template-columns: 1fr 1fr; }
+  .npc-form-grid-3 { grid-template-columns: 1.4fr 1fr 1fr; }
+}
+@media (min-width: 900px) {
+  .npc-editor { grid-template-columns: minmax(280px, 360px) 1fr; align-items: start; }
+  .npc-list { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; padding: 2px; }
+  .npc-back { visibility: hidden; }
+  #npcBar { margin: 0; padding: 8px 0; }
+  .npc-actions { grid-template-columns: repeat(4, auto); justify-content: start; }
+  .npc-actions .button { padding: 0 16px; }
+}
